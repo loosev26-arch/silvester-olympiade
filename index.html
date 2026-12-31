@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Silvester-Olympiade 2026/27</title>
+<style>
+  :root {
+    --bg: #fdf6f9;
+    --card: #ffffff;
+    --accent1: #f7b2c4;
+    --accent2: #b8e0d2;
+    --accent3: #d6c8f5;
+    --accent4: #fce1a6;
+    --accent5: #a8d8ea;
+    --text: #3d3347;
+    --muted: #7e728a;
+    --danger: #ff6b6b;
+    --success: #51cf66;
+    --radius: 20px;
+    --shadow: 0 10px 28px rgba(90, 60, 100, 0.09);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body {
+    background: linear-gradient(135deg, #fdf6f9 0%, #f3f7fc 50%, #f7f3fc 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 18px;
+  }
+  .app { max-width: 1140px; margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 22px; }
+  header h1 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); letter-spacing: -0.5px; color: #4a3759; }
+  header p { color: var(--muted); margin-top: 6px; font-size: 0.98rem; font-weight: 600; }
+
+  /* Karteikarten-Reiter */
+  .tabs { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 22px; }
+  .tab-btn {
+    border: none; padding: 14px 26px; border-radius: 18px 18px 10px 10px;
+    background: #fff; color: var(--text); font-weight: 700; font-size: 1rem;
+    cursor: pointer; box-shadow: var(--shadow); transition: all 0.2s ease;
+    border-bottom: 4px solid transparent;
+  }
+  .tab-btn:hover { transform: translateY(-2px); }
+  .tab-btn.active[data-tab="wheel"] { background: #fff0f4; border-color: #f28aa6; }
+  .tab-btn.active[data-tab="games"] { background: #eef9f5; border-color: #7cc9ae; }
+  .tab-btn.active[data-tab="score"] { background: #f3eeff; border-color: #a98ee8; }
+
+  .panel { display: none; background: var(--card); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+  .panel.active { display: block; animation: fadeIn 0.25s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Buttons */
+  .btn {
+    border: none; border-radius: 13px; padding: 10px 18px; font-weight: 700;
+    cursor: pointer; transition: transform 0.15s, opacity 0.15s; font-size: 0.95rem;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none;
+  }
+  .btn:hover { transform: translateY(-1px); opacity: 0.94; }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary { background: linear-gradient(135deg, #f49bb4, #c9a7f5); color: #fff; box-shadow: 0 6px 16px rgba(201,167,245,0.35); }
+  .btn-mint { background: var(--accent2); color: #244a3d; }
+  .btn-lav { background: var(--accent3); color: #36245e; }
+  .btn-sun { background: var(--accent4); color: #5c430d; }
+  .btn-danger { background: #ffd6d6; color: #9c1f1f; }
+  .btn-ghost { background: #f4f1f7; color: var(--text); }
+
+  /* Toast statt alert() */
+  .toast {
+    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+    background: #3d3347; color: #fff; padding: 12px 22px; border-radius: 999px;
+    font-weight: 700; font-size: 0.95rem; opacity: 0; pointer-events: none;
+    transition: all 0.25s ease; z-index: 200; box-shadow: 0 12px 28px rgba(0,0,0,0.22);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Glücksrad */
+  .wheel-layout { display: grid; grid-template-columns: 1fr 300px; gap: 26px; align-items: start; }
+  @media (max-width: 840px) { .wheel-layout { grid-template-columns: 1fr; } }
+  .wheel-box { display: flex; flex-direction: column; align-items: center; }
+  .pointer {
+    width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent;
+    border-top: 32px solid #e06d8e; margin-bottom: -15px; z-index: 5; filter: drop-shadow(0 3px 5px rgba(0,0,0,0.18));
+  }
+  canvas#wheelCanvas { max-width: 100%; height: auto; border-radius: 50%; box-shadow: 0 12px 32px rgba(80,50,100,0.14); }
+  .wheel-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 18px; }
+  .mini-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .mini-tile {
+    aspect-ratio: 1 / 1; border-radius: 14px; overflow: hidden; cursor: pointer;
+    border: 3px solid transparent; transition: all 0.2s; position: relative;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.4rem;
+  }
+  .mini-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .mini-tile.disabled { opacity: 0.28; filter: grayscale(1); }
+
+  details.ext-wheel { margin-top: 24px; background: #faf7fc; padding: 16px; border-radius: 16px; border: 1px solid #ece4f5; }
+  details.ext-wheel summary { cursor: pointer; font-weight: 700; color: #5b4a70; }
+  .ext-wheel-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .ext-wheel-row input { flex: 1; min-width: 220px; padding: 10px 12px; border-radius: 11px; border: 1px solid #dfd7e8; }
+
+  /* Modal */
+  .modal-backdrop {
+    display: none; position: fixed; inset: 0; background: rgba(50,35,65,0.55);
+    backdrop-filter: blur(4px); z-index: 120; align-items: center; justify-content: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 24px; padding: 26px; max-width: 410px; width: 100%;
+    text-align: center; box-shadow: 0 22px 54px rgba(0,0,0,0.22);
+  }
+  .modal-media { width: 240px; height: 240px; margin: 14px auto; border-radius: 18px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 4rem; }
+  .modal-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Flip Cards */
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px; }
+  .flip-card { perspective: 1000px; height: 315px; cursor: pointer; }
+  .flip-inner {
+    position: relative; width: 100%; height: 100%; transition: transform 0.6s cubic-bezier(.4,.2,.2,1);
+    transform-style: preserve-3d; border-radius: 20px;
+  }
+  .flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+  .flip-front, .flip-back {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 20px;
+    overflow: hidden; box-shadow: var(--shadow);
+  }
+  .flip-front { display: flex; align-items: center; justify-content: center; font-size: 4rem; font-weight: 800; }
+  .flip-front img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .flip-back {
+    background: linear-gradient(160deg, #fff9fc, #f2f8ff); transform: rotateY(180deg);
+    padding: 18px; display: flex; flex-direction: column; justify-content: space-between; border: 2px solid #ece4f5;
+  }
+  .flip-back h3 { font-size: 1.02rem; color: #4a3759; margin-bottom: 8px; }
+  .flip-back ul { padding-left: 18px; font-size: 0.87rem; color: #544963; line-height: 1.48; overflow-y: auto; flex: 1; }
+  .flip-back .play-row { margin-top: 12px; display: flex; justify-content: center; }
+
+  /* Scoreboard */
+  .table-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid #efeaf5; }
+  table.score-table { width: 100%; border-collapse: collapse; min-width: 700px; }
+  table.score-table th, table.score-table td { padding: 11px 8px; text-align: center; border-bottom: 1px solid #efeaf5; }
+  table.score-table th { background: #faf6ff; color: #4a3759; }
+  table.score-table th.game-col { text-align: left; padding-left: 14px; }
+  .game-cell { display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; }
+  .game-thumb { width: 44px; height: 44px; border-radius: 11px; overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+  .game-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .score-input {
+    width: 66px; padding: 7px; text-align: center; border-radius: 9px;
+    border: 1px solid #dcd3e6; font-weight: 700; color: var(--text); background: #faf8fc;
+  }
+  tr.total-row td { background: #f3ebff; font-weight: 800; font-size: 1.1rem; color: #3f2b63; border-bottom: none; }
+
+  /* Vollbild-Unterseite */
+  #subpage { display: none; }
+  #subpage.active { display: block; animation: fadeIn 0.25s ease; }
+  .sub-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+  .sub-card { background: var(--card); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); }
+  .sub-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .sub-thumb { width: 82px; height: 82px; border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; font-size: 2.4rem; flex-shrink: 0; }
+  .sub-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .sub-header h2 { font-size: 1.5rem; color: #4a3759; }
+  .podium-bar {
+    margin-top: 22px; padding: 16px 18px; border-radius: 18px;
+    background: linear-gradient(135deg, #fff6e6, #f4eeff);
+    display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+  }
+  .podium-list { display: flex; gap: 10px; flex-wrap: wrap; font-weight: 700; }
+  .badge { padding: 7px 13px; border-radius: 99px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.06); font-size: 0.9rem; }
+
+  /* Spiel-spezifische Styles */
+  .toggle-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .toggle-btn { padding: 8px 15px; border-radius: 11px; border: 2px solid #e4dcee; background: #fff; cursor: pointer; font-weight: 700; color: var(--text); }
+  .toggle-btn.active { background: #ede3ff; border-color: #a98ee8; color: #36245e; }
+
+  .dart-row { display: grid; grid-template-columns: 110px repeat(3, 1fr) 110px; gap: 8px; align-items: center; padding: 11px 0; border-bottom: 1px solid #f0ebf5; }
+  @media (max-width: 800px) { .dart-row { grid-template-columns: 1fr; background: #faf7fc; padding: 12px; border-radius: 14px; margin-bottom: 10px; } }
+  .dart-btns { display: flex; gap: 5px; flex-wrap: wrap; }
+  .dart-btn { border: none; border-radius: 9px; padding: 7px 9px; font-size: 0.78rem; font-weight: 700; cursor: pointer; opacity: 0.55; transition: 0.15s; }
+  .dart-btn.active { opacity: 1; transform: scale(1.03); outline: 2px solid #333; }
+  .dart-btn.bust { background: #ff6b6b; color: #fff; }
+  .dart-btn.single { background: #51cf66; color: #fff; }
+  .dart-btn.bull { background: #fcc419; color: #402e00; }
+
+  .timer-box { text-align: center; padding: 20px; border-radius: 18px; background: #f6f2fb; margin-bottom: 18px; }
+  .timer-num { font-size: 3.4rem; font-weight: 800; color: #4a3759; line-height: 1; margin-bottom: 10px; }
+  .timer-bar-bg { width: 100%; height: 14px; background: #e6deef; border-radius: 99px; overflow: hidden; margin: 10px 0; }
+  .timer-bar-fill { height: 100%; background: linear-gradient(90deg, #f49bb4, #a98ee8); width: 100%; transition: width 0.2s linear; }
+
+  .ping-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-top: 14px; }
+  .ping-tile {
+    padding: 20px 12px; border-radius: 18px; background: #eef9f5; border: 3px solid #9fd9c4;
+    text-align: center; font-weight: 800; font-size: 1.15rem; cursor: pointer; transition: 0.2s;
+  }
+  .ping-tile.out { background: #ffeaea; border-color: #ff8787; color: #9c1f1f; }
+  .ping-tile .x-mark { font-size: 2rem; color: #e03131; display: block; margin-top: 4px; }
+
+  .notepad {
+    background: repeating-linear-gradient(#fffdf5, #fffdf5 36px, #dce8f5 37px);
+    border: 2px solid #e7dfc4; border-radius: 16px; padding: 18px; overflow-x: auto;
+  }
+  .notepad table { width: 100%; border-collapse: collapse; min-width: 580px; }
+  .notepad th, .notepad td { padding: 7px; text-align: center; }
+  .notepad tr.sum-row td { border-top: 3px solid #4a3759; font-weight: 900; font-size: 1.15rem; padding-top: 12px; }
+  .notepad tr.sum-row td.hit { background: #d3f9d8; border-radius: 10px; }
+
+  .bp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 16px; }
+  @media (max-width: 600px) { .bp-grid { grid-template-columns: repeat(2, 1fr); } }
+  .bp-card { perspective: 800px; height: 135px; cursor: pointer; }
+  .bp-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform 0.5s; }
+  .bp-card.flipped .bp-inner { transform: rotateY(180deg); }
+  .bp-front, .bp-back {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; font-weight: 800;
+  }
+  .bp-front { background: linear-gradient(135deg, #fce1a6, #f7b2c4); font-size: 1.4rem; color: #4a3759; }
+  .bp-back { background: #eef9f5; border: 2px solid #8ccdb6; transform: rotateY(180deg); font-size: 0.9rem; color: #244a3d; }
+
+  /* I guess you'll guess 3D-Kartenstapel */
+  .guess-card-wrap { display: flex; flex-direction: column; align-items: center; margin: 16px 0 22px; }
+  .guess-card { width: min(100%, 460px); height: 255px; perspective: 1100px; cursor: pointer; }
+  .guess-inner {
+    position: relative; width: 100%; height: 100%; transition: transform 0.65s cubic-bezier(.4,.2,.2,1);
+    transform-style: preserve-3d;
+  }
+  .guess-card.flipped .guess-inner { transform: rotateY(180deg); }
+  .guess-front, .guess-back {
+    position: absolute; inset: 0; backface-visibility: hidden; border-radius: 24px;
+    box-shadow: 0 12px 30px rgba(80,50,110,0.14); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 20px; text-align: center;
+  }
+  .guess-front {
+    background: linear-gradient(135deg, #f7b2c4 0%, #d6c8f5 50%, #a8d8ea 100%);
+    color: #fff; border: 5px solid #fff;
+  }
+  .guess-front .q-marks { font-size: 3.1rem; font-weight: 900; letter-spacing: 10px; text-shadow: 0 3px 8px rgba(0,0,0,0.12); }
+  .guess-front .card-count { margin-top: 10px; font-weight: 700; background: rgba(255,255,255,0.28); padding: 5px 14px; border-radius: 99px; font-size: 0.9rem; }
+  .guess-back {
+    background: #fffdf9; border: 5px solid #d6c8f5; transform: rotateY(180deg);
+    justify-content: space-between;
+  }
+  .cat-upside { transform: rotate(180deg); font-size: 1.25rem; font-weight: 800; color: #7e57c2; line-height: 1.25; }
+  .cat-divider { width: 82%; height: 2px; background: #eee6f8; border-radius: 99px; }
+  .cat-normal { font-size: 1.25rem; font-weight: 800; color: #4a3759; line-height: 1.25; }
+
+  .players-score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .ps-box { background: #f8f5fc; border-radius: 16px; padding: 14px; text-align: center; border: 2px solid #ece5f5; }
+  .ps-name { font-weight: 800; margin-bottom: 6px; }
+  .ps-val { font-size: 1.85rem; font-weight: 900; color: #4a3759; margin: 4px 0; }
+  .ps-btns { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
+
+  .pulse-end { animation: pulseEnd 0.5s infinite alternate; }
+  @keyframes pulseEnd { from { background: #ffe3e3; } to { background: #ff8787; color: #fff; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>✨ Silvester-Olympiade 2026/27 ✨</h1>
+    <p>Tim • Annika • Julius • Maria • Emy • Vincent</p>
+  </header>
+
+  <!-- Hauptansicht mit 3 Karteikarten-Reitern -->
+  <div id="main-view">
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="wheel">🎡 Glücksrad</button>
+      <button class="tab-btn" data-tab="games">🃏 Spiele &amp; Regeln</button>
+      <button class="tab-btn" data-tab="score">🏆 Scoreboard</button>
+    </nav>
+
+    <!-- REITER 1: GLÜCKSRAD -->
+    <section class="panel active" id="panel-wheel">
+      <div class="wheel-layout">
+        <div class="wheel-box">
+          <div class="pointer"></div>
+          <canvas id="wheelCanvas" width="440" height="440"></canvas>
+          <div class="wheel-controls">
+            <button class="btn btn-primary" id="spinBtn">🎲 Drehen!</button>
+            <button class="btn btn-ghost" id="restoreAllBtn">Alle wieder rein</button>
+          </div>
+        </div>
+        <div>
+          <h3 style="margin-bottom:6px;">Aktive Bilder im Rad</h3>
+          <p style="font-size:0.85rem;color:var(--muted);">Tippe auf ein Bild, um es rauszunehmen oder wieder hinzuzufügen.</p>
+          <div class="mini-tiles" id="wheelTiles"></div>
+        </div>
+      </div>
+
+      <details class="ext-wheel">
+        <summary>Optional: Eigenes externes Glücksrad einbinden</summary>
+        <div class="ext-wheel-row">
+          <input type="url" id="extWheelUrl" placeholder="https://wheelofnames.com/..." />
+          <button class="btn btn-lav" id="saveExtWheel">Speichern &amp; öffnen</button>
+        </div>
+        <div id="extWheelFrameWrap" style="margin-top:12px;"></div>
+      </details>
+    </section>
+
+    <!-- REITER 2: SPIELE & REGELN -->
+    <section class="panel" id="panel-games">
+      <p style="text-align:center;color:var(--muted);margin-bottom:18px;">Tippe auf ein Bild, um die Spielanleitung umzudrehen und den Spielplan zu starten.</p>
+      <div class="cards-grid" id="cardsGrid"></div>
+    </section>
+
+    <!-- REITER 3: SCOREBOARD -->
+    <section class="panel" id="panel-score">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:16px;">
+        <h3>Gesamtwertung (flexibel bearbeitbar)</h3>
+        <button class="btn btn-danger" id="resetScoresBtn">Alle Punkte zurücksetzen</button>
+      </div>
+      <div class="table-wrap">
+        <table class="score-table" id="scoreTable"></table>
+      </div>
+    </section>
+  </div>
+
+  <!-- VOLLBILD-UNTERSEITE FÜR SPIELE -->
+  <div id="subpage">
+    <div class="sub-nav">
+      <button class="btn btn-ghost" onclick="closeSubpage()">← Zurück zur Übersicht</button>
+      <button class="btn btn-lav" onclick="openScoreboard()">Zum Scoreboard →</button>
+    </div>
+    <div class="sub-card" id="subpageContent"></div>
+  </div>
+</div>
+
+<!-- Glücksrad Ergebnis-Modal -->
+<div class="modal-backdrop" id="resultModal">
+  <div class="modal">
+    <h2>🎉 Das Rad hat entschieden!</h2>
+    <div class="modal-media" id="resultMedia"></div>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;">
+      <button class="btn btn-primary" id="resultPlayBtn">Losspielen 🎮</button>
+      <button class="btn btn-danger" id="resultRemoveBtn">Aus Rad entfernen</button>
+      <button class="btn btn-ghost" onclick="closeModal()">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ================================================================
+// SPIELER & BASISDATEN
+// ================================================================
+const PLAYERS = ["Tim", "Annika", "Julius", "Maria", "Emy", "Vincent"];
+
+// === 18 KATEGORIEN FÜR "I GUESS YOU'LL GUESS" ===
+const GUESS_CATEGORIES = [
+  "ein weicher Gegenstand",
+  "ein muss beim Picknick",
+  "eine olympische disziplin",
+  "etwas das schnell rennt",
+  "eine serie",
+  "tut weh, wenn man es ins auge bekommt",
+  "Synonym für bier",
+  "man kann es in einer dose kaufen",
+  "man packt es für die ferien ein",
+  "ein Pilz",
+  "etwas, das klebrig ist",
+  "ein Gewürz",
+  "ein Schminkprodukt",
+  "etwas, was sehr gut brennt",
+  "Land mit dem besten Essen",
+  "eine deutsche Sängerin",
+  "ein Verb das mit K beginnt",
+  "Person mit Bart"
+];
+
+// === 9 SPIELE MIT BILD-DATEINAMEN & PASTELL-FALLBACKS ===
+const GAMES = [
+  {
+    id: "physio",
+    title: "My physio has a secret to tell",
+    img: "1798634041546.jpg",
+    emoji: "🩺",
+    color: "#f7b2c4",
+    rules: [
+      "Stadt-Land-Physio",
+      "2, 3 oder 4 Runden?",
+      "Wer die meisten Gesamtpunkte hat, gewinnt!"
+    ]
+  },
+  {
+    id: "blanked",
+    title: "I know whats under your blanked",
+    img: "1798634046409.jpg",
+    emoji: "🏴‍☠️",
+    color: "#fce1a6",
+    rules: [
+      "Privacy",
+      "Spielen wir 6 oder 12 Runden?",
+      "Wer insgesamt die geringste Abweichung hat, gewinnt!"
+    ]
+  },
+  {
+    id: "seven11",
+    title: "7 till 11",
+    img: "1798634046165.jpg",
+    emoji: "🎲",
+    color: "#b8e0d2",
+    rules: [
+      "Flip-7",
+      "Bis wohin wollen wir spielen?",
+      "Wer am besten zockt, gewinnt!"
+    ]
+  },
+  {
+    id: "clothespins",
+    title: "Clothespins for my cups",
+    img: "1798634050490.jpg",
+    emoji: "🧷",
+    color: "#a8d8ea",
+    rules: [
+      "Bierpong im 3-gegen-3 Team-Modus.",
+      "Teams werden per Zufallsgenerator ausgelost!",
+      "Challenge-Karten für Zock-Aktionen & Handicap-Würfe."
+    ]
+  },
+  {
+    id: "pingpong",
+    title: "Ping-pong-plong",
+    img: "1798634052193.jpg",
+    emoji: "🏓",
+    color: "#d6c8f5",
+    rules: [
+      "Tischtennisball-Prellen",
+      "Genau 1-2-3-4-5...na wie weit kommen wir?",
+      "Wer am weitesten kommt, gewinnt!"
+    ]
+  },
+  {
+    id: "dart",
+    title: "Shoot me in my eye",
+    img: "1798634053357.jpg",
+    emoji: "🎯",
+    color: "#f9c6b8",
+    rules: [
+      "Zielschießen auf Bullseye",
+      "Single gibt +1 und Bull +2 Bonuspunkte pro Runde.",
+      "Für die Spielwertung zählt pro Person der niedrigste eingetragene cm-Wert größer als 0. Diese persönlichen Bestwerte werden miteinander verglichen; der niedrigste Bestwert gewinnt!"
+    ]
+  },
+  {
+    id: "flipper",
+    title: "Flipper was whaaat?",
+    img: "1798634055138.jpg",
+    emoji: "🥤",
+    color: "#c7f0db",
+    rules: [
+      "Becher Flippen",
+      "45 Sekunden und jeder zählt die eigenen Flips",
+      "Wer flippt gewinnt"
+    ]
+  },
+  {
+    id: "guess",
+    title: "I guess you'll guess",
+    img: "1798634057395.jpg",
+    emoji: "❓",
+    color: "#ffe4b5",
+    rules: [
+      "Tippe auf die verdeckte Fragezeichen-Karte → sie dreht sich um & 7-Sekunden-Timer startet.",
+      "Nach Ablauf nennen alle gleichzeitig ihr Wort.",
+      "Für Treffer gibt es +1 Punkt pro Spieler."
+    ]
+  },
+];
+
+const BEER_PONG_CHALLENGES = [
+  { label: "?", text: "Werft alle mit dem Rücken zum Spielfeld" },
+  { label: "!", text: "Eure Gegner dürfen bei diesem Wurf die Bälle wegpusten" },
+  { label: "?", text: "Werft alle unter einem Bein durch" },
+  { label: "!", text: "Wenn ihr getroffen habt, dürft ihr jeden Treffer noch einmal werfen" },
+  { label: "ZOCKEN", text: "Werft mit der schwächeren Hand – Treffer entfernen zwei Becher" },
+  { label: "!", text: "Trickshot euerer Wahl" },
+  { label: "?", text: "Werft mit geschlossenen Augen" },
+  { label: "ZOCKEN", text: "Werft alle gleichzeitig – trefft ihr alle, ist die Runde sofort um!" },
+  { label: "!", text: "Werft alle auf einen Becher – treffen mind. 2 Leute, gibt es Balls-Back" }
+];
+
+// ================================================================
+// STATE & HILFSFUNKTIONEN
+// ================================================================
+const STORAGE_KEY = "silvester_olympiade_2026_state_v5";
+const LEGACY_STORAGE_KEY = "silvester_olympiade_2026_state_v3";
+let state = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY) || "null") || {};
+  } catch { return {}; }
+})();
+
+state = {
+  scores: state.scores || {},
+  wheelDisabled: state.wheelDisabled || [],
+  extWheelUrl: state.extWheelUrl || "",
+  physioRounds: state.physioRounds || 3,
+  physioData: state.physioData || {},
+  privacyRounds: state.privacyRounds || 6,
+  privacyData: state.privacyData || {},
+  sevenTarget: state.sevenTarget || 200,
+  sevenRows: state.sevenRows || [[0,0,0,0,0,0],[0,0,0,0,0,0]],
+  pingOrder: state.pingOrder || [],
+  dartUseRound3: state.dartUseRound3 !== undefined ? state.dartUseRound3 : true,
+  dartData: state.dartData || {},
+  flipData: state.flipData || [0,0,0,0,0,0],
+  guessPoints: state.guessPoints || [0,0,0,0,0,0],
+  guessIndex: state.guessIndex || 0
+};
+// Alte Dart-Eingaben (ein cm-Wert pro Person) bleiben als Runde 1 erhalten.
+PLAYERS.forEach(p => {
+  const legacyKey = `${p}_cm`;
+  if (state.dartData[legacyKey] !== undefined && state.dartData[`${p}_1_cm`] === undefined) {
+    state.dartData[`${p}_1_cm`] = state.dartData[legacyKey];
+  }
+  // Bereits gespeicherte Single-/Bull-Auswahlen automatisch in die Bonuswertung übernehmen.
+  refreshDartBonus(p);
+});
+
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+function handleImgError(img, gameId) {
+  // Nur die stabile Spiel-ID übergeben: Spieltitel wie "I guess you'll guess"
+  // enthalten Apostrophe und dürfen nicht als Inline-JavaScript eingebettet werden.
+  const game = GAMES.find(g => g.id === gameId);
+  if (!game) return;
+  if (!img.dataset.triedFolder) {
+    img.dataset.triedFolder = "1";
+    img.src = "images/" + game.img;
+    return;
+  }
+  const parent = img.parentElement;
+  if (parent) {
+    parent.style.background = game.color;
+    parent.innerHTML = `<span>${game.emoji || "🎮"}</span>`;
+  }
+}
+
+function mediaHtml(game, cls = "") {
+  return `<div class="${cls}" style="background:${game.color}">
+    <img src="${game.img}" alt="${game.title}" onerror="handleImgError(this, '${game.id}')" />
+  </div>`;
+}
+
+// ================================================================
+// TABS & NAVIGATION
+// ================================================================
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+  });
+});
+
+function openScoreboard() {
+  closeSubpage();
+  document.querySelector('[data-tab="score"]').click();
+  renderScoreboard();
+}
+
+function closeSubpage() {
+  clearInterval(activeTimerInterval);
+  document.getElementById("subpage").classList.remove("active");
+  document.getElementById("main-view").style.display = "block";
+  renderScoreboard();
+}
+
+// ================================================================
+// GLÜCKSRAD (NUR BILDER, KEIN TEXT)
+// ================================================================
+const canvas = document.getElementById("wheelCanvas");
+const ctx = canvas.getContext("2d");
+const loadedImages = {};
+
+GAMES.forEach(g => {
+  const im = new Image();
+  im.src = g.img;
+  im.onerror = () => {
+    if (!im.dataset.tf) { im.dataset.tf = "1"; im.src = "images/" + g.img; }
+  };
+  im.onload = () => drawWheel();
+  loadedImages[g.id] = im;
+});
+
+let wheelAngle = 0;
+let spinning = false;
+let lastPickedGame = null;
+
+function getActiveGames() {
+  return GAMES.filter(g => !state.wheelDisabled.includes(g.id));
+}
+
+function drawWheel() {
+  const active = getActiveGames();
+  const cx = canvas.width / 2, cy = canvas.height / 2, r = cx - 8;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (active.length === 0) {
+    ctx.fillStyle = "#eee";
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#555"; ctx.font = "bold 20px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText("Alle Spiele gezogen!", cx, cy);
+    return;
+  }
+
+  const slice = (Math.PI * 2) / active.length;
+  active.forEach((g, i) => {
+    const start = wheelAngle + i * slice;
+    const end = start + slice;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.fillStyle = g.color;
+    ctx.fill();
+    ctx.clip();
+
+    const im = loadedImages[g.id];
+    const mid = start + slice / 2;
+    const dist = r * 0.62;
+    const ix = cx + Math.cos(mid) * dist;
+    const iy = cy + Math.sin(mid) * dist;
+
+    if (im && im.complete && im.naturalWidth > 0) {
+      const imgSize = active.length === 1 ? r * 1.45 : Math.max(92, Math.min(150, r * slice * 0.9));
+      ctx.save();
+      ctx.translate(ix, iy);
+      ctx.rotate(mid + Math.PI / 2);
+      ctx.drawImage(im, -imgSize / 2, -imgSize / 2, imgSize, imgSize);
+      ctx.restore();
+    } else {
+      ctx.font = "bold 36px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#4a3759";
+      ctx.fillText(g.emoji, ix, iy);
+    }
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, start, end);
+    ctx.closePath();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+  });
+
+  ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff"; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = "#f49bb4"; ctx.stroke();
+}
+
+function renderWheelTiles() {
+  const wrap = document.getElementById("wheelTiles");
+  wrap.innerHTML = "";
+  GAMES.forEach(g => {
+    const div = document.createElement("div");
+    div.className = "mini-tile" + (state.wheelDisabled.includes(g.id) ? " disabled" : "");
+    div.style.background = g.color;
+    div.title = "Ein-/Ausblenden im Glücksrad";
+    div.innerHTML = `<img src="${g.img}" alt="Spiel" onerror="handleImgError(this, '${g.id}')" />`;
+    div.onclick = () => {
+      if (state.wheelDisabled.includes(g.id)) {
+        state.wheelDisabled = state.wheelDisabled.filter(id => id !== g.id);
+      } else {
+        state.wheelDisabled.push(g.id);
+      }
+      saveState();
+      renderWheelTiles();
+      drawWheel();
+    };
+    wrap.appendChild(div);
+  });
+}
+
+document.getElementById("restoreAllBtn").onclick = () => {
+  state.wheelDisabled = [];
+  saveState();
+  renderWheelTiles();
+  drawWheel();
+};
+
+document.getElementById("spinBtn").onclick = () => {
+  const active = getActiveGames();
+  if (spinning || active.length === 0) return;
+  spinning = true;
+  const targetAngle = wheelAngle + (5 + Math.random() * 4) * Math.PI * 2;
+  const duration = 3800;
+  const startAngle = wheelAngle;
+  const startTime = performance.now();
+
+  function frame(now) {
+    const t = Math.min(1, (now - startTime) / duration);
+    const ease = 1 - Math.pow(1 - t, 3);
+    wheelAngle = startAngle + (targetAngle - startAngle) * ease;
+    drawWheel();
+    if (t < 1) {
+      requestAnimationFrame(frame);
+    } else {
+      spinning = false;
+      const slice = (Math.PI * 2) / active.length;
+      const pointerAngle = (Math.PI * 1.5 - wheelAngle) % (Math.PI * 2);
+      const norm = (pointerAngle + Math.PI * 2) % (Math.PI * 2);
+      const idx = Math.floor(norm / slice) % active.length;
+      lastPickedGame = active[idx];
+      const media = document.getElementById("resultMedia");
+      media.style.background = lastPickedGame.color;
+      media.innerHTML = `<img src="${lastPickedGame.img}" alt="Gezogenes Spiel" onerror="handleImgError(this, '${lastPickedGame.id}')" />`;
+      document.getElementById("resultModal").classList.add("open");
+    }
+  }
+  requestAnimationFrame(frame);
+};
+
+function closeModal() { document.getElementById("resultModal").classList.remove("open"); }
+document.getElementById("resultRemoveBtn").onclick = () => {
+  if (lastPickedGame && !state.wheelDisabled.includes(lastPickedGame.id)) {
+    state.wheelDisabled.push(lastPickedGame.id);
+    saveState();
+    renderWheelTiles();
+    drawWheel();
+  }
+  closeModal();
+};
+document.getElementById("resultPlayBtn").onclick = () => {
+  closeModal();
+  if (lastPickedGame) openSubpage(lastPickedGame.id);
+};
+
+document.getElementById("extWheelUrl").value = state.extWheelUrl || "";
+document.getElementById("saveExtWheel").onclick = () => {
+  const url = document.getElementById("extWheelUrl").value.trim();
+  state.extWheelUrl = url;
+  saveState();
+  const wrap = document.getElementById("extWheelFrameWrap");
+  wrap.innerHTML = url
+    ? `<a class="btn btn-primary" href="${url}" target="_blank" rel="noopener">Externes Glücksrad in neuem Tab öffnen ↗</a>`
+    : "";
+};
+
+// ================================================================
+// FLIP CARDS (SPIELE & REGELN)
+// ================================================================
+function renderCards() {
+  const grid = document.getElementById("cardsGrid");
+  grid.innerHTML = "";
+  GAMES.forEach(g => {
+    const card = document.createElement("div");
+    card.className = "flip-card";
+    card.innerHTML = `
+      <div class="flip-inner">
+        <div class="flip-front" style="background:${g.color}">
+          <img src="${g.img}" alt="${g.title}" onerror="handleImgError(this, '${g.id}')" />
+        </div>
+        <div class="flip-back">
+          <div>
+            <h3>${g.title}</h3>
+            <ul>${g.rules.map(r => `<li>${r}</li>`).join("")}</ul>
+          </div>
+          <div class="play-row">
+            <button class="btn btn-primary" onclick="event.stopPropagation(); openSubpage('${g.id}')">Losspielen 🎮</button>
+          </div>
+        </div>
+      </div>
+    `;
+    card.onclick = () => card.classList.toggle("flipped");
+    grid.appendChild(card);
+  });
+}
+
+// ================================================================
+// SCOREBOARD
+// ================================================================
+function getScore(gameId, player) {
+  return Number(state.scores?.[gameId]?.[player] ?? 0);
+}
+function setScore(gameId, player, val) {
+  if (!state.scores[gameId]) state.scores[gameId] = {};
+  state.scores[gameId][player] = Number(val) || 0;
+  saveState();
+}
+
+function applyPodium(gameId, podiumNames) {
+  if (!state.scores[gameId]) state.scores[gameId] = {};
+  PLAYERS.forEach(p => state.scores[gameId][p] = 0);
+  const pts = [3, 2, 1];
+  podiumNames.slice(0, 3).forEach((name, i) => {
+    if (name && PLAYERS.includes(name)) state.scores[gameId][name] = pts[i];
+  });
+  saveState();
+  showToast("Punkte (3 / 2 / 1) ins Scoreboard übernommen! 🏆");
+  openScoreboard();
+}
+
+const SCORE_ROWS = [...GAMES];
+const BONUS_ROWS = [
+  { id: "clothespins_hits", title: "Clothespins – Treffer (+1/Treffer)", img: "1798634050490.jpg" },
+  { id: "dart_bonus", title: "Shoot me in my eye – Trefferbonus (Single +1 / Bull +2)", img: "1798634053357.jpg" }
+];
+
+function renderScoreboard() {
+  const table = document.getElementById("scoreTable");
+  let html = `<thead><tr><th class="game-col">Spiel</th>${PLAYERS.map(p => `<th>${p}</th>`).join("")}</tr></thead><tbody>`;
+  const renderRow = g => `<tr>
+      <td class="game-col">
+        <div class="game-cell" ${GAMES.some(game => game.id === g.id) ? `onclick="openSubpage('${g.id}')" title="Spielplan öffnen"` : ""}>
+          ${mediaHtml(g, "game-thumb")}
+          <strong>${g.title}</strong>
+        </div>
+      </td>
+      ${PLAYERS.map(p => `<td><input class="score-input" type="number" step="0.5" value="${getScore(g.id, p)}" onchange="setScore('${g.id}','${p}',this.value); renderScoreboard();" /></td>`).join("")}
+    </tr>`;
+  SCORE_ROWS.forEach(g => { html += renderRow(g); });
+  html += `<tr class="bonus-divider"><td colspan="${PLAYERS.length + 1}" style="border-top:2px solid #c9c9c9;padding-top:13px;color:#777;font-weight:800;letter-spacing:.04em;text-align:left;">Bonuspunkte</td></tr>`;
+  BONUS_ROWS.forEach(g => { html += renderRow(g); });
+  const totals = PLAYERS.map(p => [...SCORE_ROWS, ...BONUS_ROWS].reduce((sum, g) => sum + getScore(g.id, p), 0));
+  html += `<tr class="total-row"><td class="game-col">Gesamtpunkte</td>${totals.map(t => `<td>${t}</td>`).join("")}</tr></tbody>`;
+  table.innerHTML = html;
+}
+
+let resetConfirmArmed = false;
+document.getElementById("resetScoresBtn").onclick = () => {
+  const btn = document.getElementById("resetScoresBtn");
+  if (!resetConfirmArmed) {
+    resetConfirmArmed = true;
+    btn.textContent = "Wirklich alle löschen?";
+    setTimeout(() => { resetConfirmArmed = false; btn.textContent = "Alle Punkte zurücksetzen"; }, 3500);
+    return;
+  }
+  resetConfirmArmed = false;
+  btn.textContent = "Alle Punkte zurücksetzen";
+  state.scores = {};
+  saveState();
+  renderScoreboard();
+  showToast("Scoreboard zurückgesetzt.");
+};
+
+// ================================================================
+// UNTERSEITEN (ALLE 8 SPIELPLÄNE)
+// ================================================================
+let activeTimerInterval = null;
+
+function openSubpage(gameId) {
+  clearInterval(activeTimerInterval);
+  const game = GAMES.find(g => g.id === gameId);
+  if (!game) return;
+  document.getElementById("main-view").style.display = "none";
+  document.getElementById("subpage").classList.add("active");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+
+  const container = document.getElementById("subpageContent");
+  const headerHtml = `<div class="sub-header">
+    ${mediaHtml(game, "sub-thumb")}
+    <div><h2>${game.title}</h2><p style="color:var(--muted);font-size:0.92rem;">${game.rules[0]}</p></div>
+  </div>`;
+
+  if (gameId === "physio") renderPhysio(container, headerHtml);
+  else if (gameId === "blanked") renderPrivacy(container, headerHtml);
+  else if (gameId === "seven11") renderSeven11(container, headerHtml);
+  else if (gameId === "clothespins") renderClothespins(container, headerHtml);
+  else if (gameId === "pingpong") renderPingPong(container, headerHtml);
+  else if (gameId === "dart") renderDart(container, headerHtml);
+  else if (gameId === "flipper") renderFlipper(container, headerHtml);
+  else if (gameId === "guess") renderGuess(container, headerHtml);
+}
+
+function rankPlayersDesc(vals) {
+  return PLAYERS.map((name, i) => ({ name, val: Number(vals[i]) || 0 })).sort((a, b) => b.val - a.val);
+}
+function rankPlayersAsc(vals) {
+  return PLAYERS.map((name, i) => ({ name, val: Number(vals[i]) || 0 })).sort((a, b) => a.val - b.val);
+}
+
+function computeTiePoints(entries, ascending = false) {
+  const sorted = [...entries].sort((a, b) => {
+    if (!!a.noValid !== !!b.noValid) return a.noValid ? 1 : -1;
+    return ascending ? Number(a.val) - Number(b.val) : Number(b.val) - Number(a.val);
+  });
+  const basePts = [3, 2, 1];
+  const pointsMap = {};
+  const rankMap = {};
+  let currentRank = 1;
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0) {
+      const prev = sorted[i - 1], cur = sorted[i];
+      const same = !!prev.noValid === !!cur.noValid && (prev.noValid || Number(prev.val) === Number(cur.val));
+      if (!same) currentRank = i + 1;
+    }
+    rankMap[sorted[i].name] = currentRank;
+    pointsMap[sorted[i].name] = !sorted[i].noValid && currentRank <= 3 ? basePts[currentRank - 1] : 0;
+  }
+  return { sorted, rankMap, pointsMap };
+}
+
+function applyTiePodium(gameId, pointsMap) {
+  if (!state.scores[gameId]) state.scores[gameId] = {};
+  PLAYERS.forEach(p => state.scores[gameId][p] = Number(pointsMap[p] || 0));
+  saveState();
+  showToast("Punkte wurden ins Scoreboard übernommen! 🏆");
+  openScoreboard();
+}
+
+function podiumHtml(gameId, ranked, suffix = "Pkt.", ascending = false) {
+  const entries = ranked.map(x => ({ name: x.name, val: x.val, noValid: !!x.noValid }));
+  const { sorted, rankMap, pointsMap } = computeTiePoints(entries, ascending);
+  const medals = ["🥇", "🥈", "🥉"];
+  const badges = sorted.filter(e => rankMap[e.name] <= 3).map(e => {
+    const rank = rankMap[e.name];
+    const info = e.noValid ? "verzockt" : `${e.val} ${suffix}`;
+    return `<span class="badge">${medals[rank - 1]} ${e.name} (${info} → ${pointsMap[e.name]} Pkt.)</span>`;
+  }).join("");
+  return `<div class="podium-bar">
+    <div class="podium-list">${badges}</div>
+    <button class="btn btn-primary" onclick='applyTiePodium("${gameId}", ${JSON.stringify(pointsMap)})'>Punkte ins Scoreboard übernehmen</button>
+  </div>`;
+}
+
+// 1. MY PHYSIO HAS A SECRET TO TELL
+function renderPhysio(el, header) {
+  const rounds = state.physioRounds || 3;
+  const totals = PLAYERS.map(p => {
+    let s = 0;
+    for (let r = 1; r <= rounds; r++) s += Number(state.physioData[`${p}_${r}`] || 0);
+    return s;
+  });
+  let html = header + `<div class="toggle-group">
+    <span style="font-weight:700;align-self:center;">Runden:</span>
+    ${[2,3,4].map(n => `<button class="toggle-btn ${rounds===n?'active':''}" onclick="state.physioRounds=${n};saveState();openSubpage('physio')">${n} Runden</button>`).join("")}
+  </div>
+  <div class="table-wrap"><table class="score-table"><thead><tr><th class="game-col">Spieler</th>${Array.from({length:rounds},(_,i)=>`<th>Runde ${i+1}</th>`).join("")}<th>Gesamt</th></tr></thead><tbody>`;
+  PLAYERS.forEach((p, idx) => {
+    html += `<tr><td class="game-col"><strong>${p}</strong></td>`;
+    for (let r = 1; r <= rounds; r++) {
+      const v = state.physioData[`${p}_${r}`] || 0;
+      html += `<td><input class="score-input" type="number" value="${v}" onchange="state.physioData['${p}_${r}']=Number(this.value);saveState();openSubpage('physio')" /></td>`;
+    }
+    html += `<td><strong>${totals[idx]}</strong></td></tr>`;
+  });
+  html += `</tbody></table></div>` + podiumHtml("physio", rankPlayersDesc(totals));
+  el.innerHTML = html;
+}
+
+// 2. PRIVACY
+function renderPrivacy(el, header) {
+  const rounds = state.privacyRounds || 6;
+  const totals = PLAYERS.map(p => {
+    let s = 0;
+    for (let r = 1; r <= rounds; r++) s += Number(state.privacyData[`${p}_${r}`] || 0);
+    return s;
+  });
+  let html = header + `<p style="color:var(--muted);margin-bottom:12px;">Trage pro Runde die Abweichung vom Zielwert ein. <strong>Am wenigsten Abweichung gewinnt!</strong></p>
+  <div class="toggle-group">
+    ${[6,12].map(n => `<button class="toggle-btn ${rounds===n?'active':''}" onclick="state.privacyRounds=${n};saveState();openSubpage('blanked')">${n} Runden</button>`).join("")}
+  </div>
+  <div class="table-wrap"><table class="score-table"><thead><tr><th class="game-col">Spieler</th>${Array.from({length:rounds},(_,i)=>`<th>R${i+1}</th>`).join("")}<th>Σ Abw.</th></tr></thead><tbody>`;
+  PLAYERS.forEach((p, idx) => {
+    html += `<tr><td class="game-col"><strong>${p}</strong></td>`;
+    for (let r = 1; r <= rounds; r++) {
+      const v = state.privacyData[`${p}_${r}`] || 0;
+      html += `<td><input class="score-input" style="width:52px" type="number" min="0" value="${v}" onchange="state.privacyData['${p}_${r}']=Number(this.value);saveState();openSubpage('blanked')" /></td>`;
+    }
+    html += `<td><strong>${totals[idx]}</strong></td></tr>`;
+  });
+  html += `</tbody></table></div>` + podiumHtml("blanked", rankPlayersAsc(totals), "Abw.", true);
+  el.innerHTML = html;
+}
+
+// 3. 7 TILL 11
+function renderSeven11(el, header) {
+  const target = Number(state.sevenTarget) || 200;
+  const rows = state.sevenRows || [[0,0,0,0,0,0]];
+  const sums = PLAYERS.map((_, c) => rows.reduce((acc, r) => acc + (Number(r[c]) || 0), 0));
+  let html = header + `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px;">
+    <label><strong>Zielmarke:</strong> <input class="score-input" type="number" value="${target}" onchange="state.sevenTarget=Number(this.value)||200;saveState();openSubpage('seven11')" /></label>
+    <button class="btn btn-mint" onclick="state.sevenRows.push([0,0,0,0,0,0]);saveState();openSubpage('seven11')">+ Neue Zeile</button>
+    <button class="btn btn-danger" onclick="state.sevenRows=[[0,0,0,0,0,0]];saveState();openSubpage('seven11')">Block leeren</button>
+  </div>
+  <div class="notepad"><table><thead><tr><th>#</th>${PLAYERS.map(p=>`<th>${p}</th>`).join("")}</tr></thead><tbody>`;
+  rows.forEach((row, rIdx) => {
+    html += `<tr><td>${rIdx+1}</td>${row.map((val, cIdx) => `<td><input class="score-input" type="number" value="${val}" onchange="state.sevenRows[${rIdx}][${cIdx}]=Number(this.value)||0;saveState();openSubpage('seven11')" /></td>`).join("")}</tr>`;
+  });
+  html += `<tr class="sum-row"><td>Σ</td>${sums.map(s => `<td class="${s>=target?'hit':''}">${s}${s>=target?' 🏆':''}</td>`).join("")}</tr></tbody></table></div>` + podiumHtml("seven11", rankPlayersDesc(sums));
+  el.innerHTML = html;
+}
+
+// 4. CLOTHESPINS FOR MY CUPS
+let bpTeams = null;
+function renderClothespins(el, header) {
+  let html = header + `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px;">
+    <button class="btn btn-primary" onclick="shuffleBpTeams()">🎲 2 Zufalls-Teams erstellen</button>
+  </div>`;
+  if (bpTeams) {
+    html += `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:18px;">
+      <div style="background:#ffeef3;padding:14px;border-radius:14px;"><strong>Team A:</strong> ${bpTeams[0].join(", ")}
+        <div style="margin-top:8px;"><button class="btn btn-primary" onclick='applyWinningTeam(${JSON.stringify(bpTeams[0])})'>Team A gewinnt (je 3 Pkt.)</button></div>
+      </div>
+      <div style="background:#eef9f5;padding:14px;border-radius:14px;"><strong>Team B:</strong> ${bpTeams[1].join(", ")}
+        <div style="margin-top:8px;"><button class="btn btn-mint" onclick='applyWinningTeam(${JSON.stringify(bpTeams[1])})'>Team B gewinnt (je 3 Pkt.)</button></div>
+      </div>
+    </div>`;
+  }
+  html += `<section style="background:#f4f8ff;padding:14px;border-radius:14px;margin:14px 0 18px;">
+    <h3 style="margin:0 0 6px;">Zusätzliche Trefferpunkte</h3>
+    <p style="margin:0 0 12px;color:var(--muted);">Jeder Treffer zählt +1 Punkt für die Gesamtwertung. Wähle die Person und trage die Anzahl ihrer Treffer ein.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;">
+      ${PLAYERS.map(p => `<label style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:white;padding:10px;border-radius:10px;"><strong style="min-width:48px;">${p}</strong><input id="bpHits_${p}" class="score-input" type="number" min="1" step="1" value="1" aria-label="Treffer von ${p}" style="width:65px;"/><button class="btn btn-mint" onclick="addClothespinHits('${p}', document.getElementById('bpHits_${p}').value)">Treffer addieren</button><small>Gesamt: ${getScore('clothespins_hits', p)}</small></label>`).join("")}
+    </div>
+  </section>`;
+  html += `<h3>3×3 Challenge-Karten (zum Umdrehen tippen)</h3><div class="bp-grid">
+    ${BEER_PONG_CHALLENGES.map(c => `<div class="bp-card" onclick="this.classList.toggle('flipped')">
+      <div class="bp-inner"><div class="bp-front">${c.label}</div><div class="bp-back">${c.text}</div></div>
+    </div>`).join("")}
+  </div>`;
+  el.innerHTML = html;
+}
+function applyWinningTeam(team) {
+  if (!state.scores.clothespins) state.scores.clothespins = {};
+  PLAYERS.forEach(p => { state.scores.clothespins[p] = team.includes(p) ? 3 : 0; });
+  saveState();
+  showToast("Alle drei Mitglieder des Siegerteams erhalten je 3 Punkte!");
+  openScoreboard();
+}
+
+function shuffleBpTeams() {
+  const arr = [...PLAYERS].sort(() => Math.random() - 0.5);
+  bpTeams = [arr.slice(0, 3), arr.slice(3, 6)];
+  openSubpage("clothespins");
+}
+function addClothespinHits(player, rawCount) {
+  const count = Math.max(0, Math.floor(Number(rawCount) || 0));
+  if (!PLAYERS.includes(player) || count < 1) {
+    showToast("Bitte mindestens einen Treffer eintragen.");
+    return;
+  }
+  if (!state.scores.clothespins_hits) state.scores.clothespins_hits = {};
+  state.scores.clothespins_hits[player] = getScore("clothespins_hits", player) + count;
+  saveState();
+  showToast(`${player}: +${count} Trefferpunkt(e) übernommen.`);
+  renderScoreboard();
+  openSubpage("clothespins");
+}
+
+// 5. PING-PONG-PLONG
+function renderPingPong(el, header) {
+  const outOrder = state.pingOrder || [];
+  const alive = PLAYERS.filter(p => !outOrder.includes(p));
+  const ranking = [...alive, ...[...outOrder].reverse()].map((name, index) => ({
+    name,
+    val: PLAYERS.length - index
+  }));
+  let html = header + `<p style="color:var(--muted);">Tippe auf eine Kachel, wenn die Person ausgeschieden ist (rotes Kreuz).</p>
+  <div class="ping-grid">
+    ${PLAYERS.map(p => {
+      const idx = outOrder.indexOf(p);
+      const isOut = idx !== -1;
+      return `<div class="ping-tile ${isOut?'out':''}" onclick="togglePingOut('${p}')">
+        ${p}
+        ${isOut ? `<span class="x-mark">✖</span><small>Raus (#${idx+1})</small>` : `<span style="display:block;font-size:0.85rem;color:#3d7a64;margin-top:6px;">Noch drin</span>`}
+      </div>`;
+    }).join("")}
+  </div>
+  <div style="margin-top:14px;"><button class="btn btn-ghost" onclick="state.pingOrder=[];saveState();openSubpage('pingpong')">Alle wieder rein</button></div>
+  ${podiumHtml("pingpong", ranking, "")}`;
+  el.innerHTML = html;
+}
+function togglePingOut(p) {
+  if (!state.pingOrder) state.pingOrder = [];
+  if (state.pingOrder.includes(p)) state.pingOrder = state.pingOrder.filter(x => x !== p);
+  else state.pingOrder.push(p);
+  saveState();
+  openSubpage("pingpong");
+}
+
+// 6. SHOOT ME IN MY EYE (Dart)
+function renderDart(el, header) {
+  const rounds = [1, 2, 3];
+  const calc = PLAYERS.map(p => {
+    const validValues = rounds
+      .map(r => Number(state.dartData[`${p}_${r}_cm`] ?? (r === 1 ? state.dartData[`${p}_cm`] : 0)) || 0)
+      .filter(v => v > 0);
+    const bestCm = validValues.length ? Math.min(...validValues) : 0;
+    return { name: p, val: bestCm, noValid: bestCm <= 0 };
+  }).sort((a, b) => {
+    if (a.noValid !== b.noValid) return a.noValid ? 1 : -1;
+    return a.val - b.val;
+  });
+
+  let html = header + `<p style="color:var(--muted);margin-bottom:14px;">Pro Person gibt es drei Runden. Trage je Runde den Abstand in cm ein. Für die Spielwertung zählt pro Person nur der niedrigste eingetragene cm-Wert größer als 0. Diese sechs persönlichen Bestwerte werden miteinander verglichen: Der niedrigste erhält 3 Punkte, danach 2 und 1 Punkt. Werte von 0 cm (z. B. Verzockt) zählen nicht für die Spielwertung; Single und Bull bringen zusätzlich Bonuspunkte.</p>`;
+  PLAYERS.forEach(p => {
+    html += `<section style="background:#fff;padding:12px;margin:10px 0;border:1px solid #eee;border-radius:12px;">
+      <strong style="display:block;margin-bottom:8px;">${p}</strong>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">`;
+    rounds.forEach(r => {
+      const cur = state.dartData[`${p}_${r}`] || "";
+      const cm = state.dartData[`${p}_${r}_cm`] ?? (r === 1 ? state.dartData[`${p}_cm`] ?? "" : "");
+      html += `<div style="background:#faf8fc;padding:10px;border-radius:10px;">
+        <strong>Runde ${r}</strong>
+        <div class="dart-btns" style="margin:7px 0;">
+          <button class="dart-btn bust ${cur==='bust'?'active':''}" onclick="setDart('${p}',${r},'bust')">Verzockt (0)</button>
+          <button class="dart-btn single ${cur==='single'?'active':''}" onclick="setDart('${p}',${r},'single')">Single (+1)</button>
+          <button class="dart-btn bull ${cur==='bull'?'active':''}" onclick="setDart('${p}',${r},'bull')">Bull (+2)</button>
+        </div>
+        <label style="font-size:.85rem;font-weight:700;">Abstand (cm)<br>
+          <input class="score-input" style="width:100%;margin-top:4px;" type="number" min="0" step="0.1" placeholder="cm" value="${cm}" onchange="setDartCm('${p}',${r},this.value)" />
+        </label>
+      </div>`;
+    });
+    const validValues = rounds
+      .map(r => Number(state.dartData[`${p}_${r}_cm`] ?? (r === 1 ? state.dartData[`${p}_cm`] : 0)) || 0)
+      .filter(v => v > 0);
+    const bestCm = validValues.length ? Math.min(...validValues) : 0;
+    html += `</div><div style="margin-top:8px;font-size:.9rem;color:var(--muted);">Persönlicher Bestwert: <strong>${bestCm > 0 ? bestCm.toFixed(1) + " cm" : "–"}</strong> · Bonuspunkte: <strong>${getScore('dart_bonus', p)}</strong></div></section>`;
+  });
+  html += podiumHtml("dart", calc, "cm", true);
+  el.innerHTML = html;
+}
+function refreshDartBonus(player) {
+  const bonus = [1, 2, 3].reduce((sum, r) => {
+    const result = state.dartData[`${player}_${r}`];
+    return sum + (result === "single" ? 1 : result === "bull" ? 2 : 0);
+  }, 0);
+  if (!state.scores.dart_bonus) state.scores.dart_bonus = {};
+  state.scores.dart_bonus[player] = bonus;
+}
+function setDart(p, r, val) {
+  state.dartData[`${p}_${r}`] = val;
+  refreshDartBonus(p);
+  saveState();
+  openSubpage("dart");
+}
+function setDartCm(p, r, val) {
+  state.dartData[`${p}_${r}_cm`] = Math.max(0, Number(val) || 0);
+  saveState();
+  openSubpage("dart");
+}
+
+// 7. FLIPPER WAS WHAAAT?
+let flipSec = 45;
+function renderFlipper(el, header) {
+  const vals = state.flipData || [0,0,0,0,0,0];
+  let html = header + `<div class="timer-box" id="flipTimerBox">
+    <div class="timer-num" id="flipTimerNum">${flipSec}s</div>
+    <div class="timer-bar-bg"><div class="timer-bar-fill" id="flipTimerBar" style="width:${(flipSec/45)*100}%"></div></div>
+    <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+      <button class="btn btn-primary" onclick="startFlipTimer()">▶ Start</button>
+      <button class="btn btn-ghost" onclick="clearInterval(activeTimerInterval)">⏸ Pause</button>
+      <button class="btn btn-danger" onclick="clearInterval(activeTimerInterval);flipSec=45;openSubpage('flipper')">↺ Reset</button>
+    </div>
+  </div>
+  <div class="players-score-grid">
+    ${PLAYERS.map((p, i) => `<div class="ps-box">
+      <div class="ps-name">${p}</div>
+      <div class="ps-val">${vals[i]}</div>
+      <div class="ps-btns">
+        <button class="btn btn-danger" onclick="state.flipData[${i}]=Math.max(0,(state.flipData[${i}]||0)-1);saveState();openSubpage('flipper')">-1</button>
+        <button class="btn btn-mint" onclick="state.flipData[${i}]=(state.flipData[${i}]||0)+1;saveState();openSubpage('flipper')">+1</button>
+      </div>
+    </div>`).join("")}
+  </div>` + podiumHtml("flipper", rankPlayersDesc(vals), "Flips");
+  el.innerHTML = html;
+}
+function startFlipTimer() {
+  clearInterval(activeTimerInterval);
+  activeTimerInterval = setInterval(() => {
+    flipSec = Math.max(0, flipSec - 1);
+    const num = document.getElementById("flipTimerNum");
+    const bar = document.getElementById("flipTimerBar");
+    const box = document.getElementById("flipTimerBox");
+    if (num) num.textContent = flipSec + "s";
+    if (bar) bar.style.width = (flipSec / 45) * 100 + "%";
+    if (flipSec === 0) {
+      clearInterval(activeTimerInterval);
+      if (box) box.classList.add("pulse-end");
+    }
+  }, 1000);
+}
+
+// 8. I GUESS YOU'LL GUESS
+let guessTimerSec = 7;
+let guessCardFlipped = false;
+
+function renderGuess(el, header) {
+  const idx = (state.guessIndex || 0) % GUESS_CATEGORIES.length;
+  const cat = GUESS_CATEGORIES[idx];
+  const pts = state.guessPoints || [0,0,0,0,0,0];
+
+  let html = header + `<div class="guess-card-wrap">
+    <div class="guess-card ${guessCardFlipped ? 'flipped' : ''}" id="guessCard" onclick="flipGuessCard()">
+      <div class="guess-inner">
+        <div class="guess-front">
+          <div class="q-marks">? ? ?</div>
+          <div style="font-weight:700;margin-top:8px;">Tippen zum Umdrehen &amp; Timer starten</div>
+          <div class="card-count">Karte ${idx + 1} / ${GUESS_CATEGORIES.length}</div>
+        </div>
+        <div class="guess-back">
+          <div class="cat-upside">${cat}</div>
+          <div class="cat-divider"></div>
+          <div class="cat-normal">${cat}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="timer-box" id="guessTimerBox" style="width:min(100%,460px);margin-top:16px;">
+      <div class="timer-num" id="guessTimerNum">${guessTimerSec}s</div>
+      <div class="timer-bar-bg"><div class="timer-bar-fill" id="guessTimerBar" style="width:${(guessTimerSec/7)*100}%"></div></div>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+        <button class="btn btn-primary" onclick="nextGuessCard()">Nächste Karte →</button>
+        <button class="btn btn-sun" onclick="startGuessTimer()">↺ 7s Timer neu</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="players-score-grid">
+    ${PLAYERS.map((p, i) => `<div class="ps-box">
+      <div class="ps-name">${p}</div>
+      <div class="ps-val">${pts[i]}</div>
+      <div class="ps-btns">
+        <button class="btn btn-danger" onclick="state.guessPoints[${i}]=Math.max(0,(state.guessPoints[${i}]||0)-1);saveState();openSubpage('guess')">-1</button>
+        <button class="btn btn-mint" onclick="state.guessPoints[${i}]=(state.guessPoints[${i}]||0)+1;saveState();openSubpage('guess')">+1</button>
+      </div>
+    </div>`).join("")}
+  </div>` + podiumHtml("guess", rankPlayersDesc(pts));
+  el.innerHTML = html;
+}
+
+function flipGuessCard() {
+  if (guessCardFlipped) return;
+  guessCardFlipped = true;
+  const card = document.getElementById("guessCard");
+  if (card) card.classList.add("flipped");
+  startGuessTimer();
+}
+
+function startGuessTimer() {
+  clearInterval(activeTimerInterval);
+  guessTimerSec = 7;
+  const box = document.getElementById("guessTimerBox");
+  if (box) box.classList.remove("pulse-end");
+  const update = () => {
+    const num = document.getElementById("guessTimerNum");
+    const bar = document.getElementById("guessTimerBar");
+    if (num) num.textContent = guessTimerSec + "s";
+    if (bar) bar.style.width = (guessTimerSec / 7) * 100 + "%";
+  };
+  update();
+  activeTimerInterval = setInterval(() => {
+    guessTimerSec = Math.max(0, guessTimerSec - 1);
+    update();
+    if (guessTimerSec === 0) {
+      clearInterval(activeTimerInterval);
+      if (box) box.classList.add("pulse-end");
+    }
+  }, 1000);
+}
+
+function nextGuessCard() {
+  clearInterval(activeTimerInterval);
+  guessCardFlipped = false;
+  guessTimerSec = 7;
+  state.guessIndex = ((state.guessIndex || 0) + 1) % GUESS_CATEGORIES.length;
+  saveState();
+  openSubpage("guess");
+}
+
+// ================================================================
+// INIT
+// ================================================================
+renderWheelTiles();
+drawWheel();
+renderCards();
+renderScoreboard();
+</script>
+</body>
+</html>
